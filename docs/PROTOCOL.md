@@ -304,6 +304,9 @@ label rows [D, D + rows).
   not a dot offset - only the 0x51/0x50 pair does anything.
 - A 30 mm refill prints to about 29 mm: with the head 12 dots in, a canvas that
   reaches label row 240 already has its last ~1 mm past the printable end.
+- Across the paper the head covers 96 dots = 12 mm and stands centred on it: a
+  full-width band on 14 mm refills leaves ~1 mm white on each long edge. A
+  canvas wider than the head is therefore encoded from its middle 96 dots.
 
 Centring therefore needs the canvas to sit inside the printable band. Two ways:
 

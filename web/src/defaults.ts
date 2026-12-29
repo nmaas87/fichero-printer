@@ -21,6 +21,10 @@ export const configureFabric = () => {
 /** Default presets for LabelPropsEditor */
 export const DEFAULT_LABEL_PRESETS: LabelPreset[] = [
   // D11s 203dpi
+  // The refills this was developed on: 30 x 14 mm with slightly rounded ends.
+  // The head prints 12 of those 14 mm across, so keep the design inside the
+  // middle 12 mm (see the Label placement section of docs/PROTOCOL.md).
+  { width: 30, height: 14, unit: "mm", dpmm: 8, printDirection: "left", shape: "rounded_rect", title: "30x14mm" },
   { width: 29, height: 12, unit: "mm", dpmm: 8, printDirection: "left", shape: "rect", title: "29x12mm" },
   { width: 40, height: 12, unit: "mm", dpmm: 8, printDirection: "left", shape: "rect" },
   { width: 50, height: 30, unit: "mm", dpmm: 8, printDirection: "top", shape: "rect" },
@@ -29,12 +33,13 @@ export const DEFAULT_LABEL_PRESETS: LabelPreset[] = [
   { width: 50, height: 30, unit: "mm", dpmm: 11.81, printDirection: "top", shape: "rect", title: "50x30mm 300dpi" },
 ];
 
-/** Default canvas dimensions */
+/** Default canvas: DEFAULT_LABEL_PRESETS[0], 30 x 14 mm at 8 dots/mm */
 export const DEFAULT_LABEL_PROPS: LabelProps = {
   printDirection: "left",
+  shape: "rounded_rect",
   size: {
-    width: 232,
-    height: 96,
+    width: 240,
+    height: 112,
   },
 };
 

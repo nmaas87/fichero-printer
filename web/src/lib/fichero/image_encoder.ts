@@ -40,6 +40,16 @@ export class ImageEncoder {
     return out;
   }
 
+  /**
+   * Raster columns are the head's dots across the paper. A canvas wider than
+   * the head is printed from its middle, because the head stands in the middle
+   * of the paper path: 1 mm of a 14 mm refill stays white on each long edge.
+   * Without this the dots a wide canvas is missing would all come off one edge.
+   */
+  private static crossAxisStart(width: number): number {
+    return Math.max(0, Math.floor((width - PRINTHEAD_PX) / 2));
+  }
+
   private static rotateCW90(canvas: HTMLCanvasElement): HTMLCanvasElement {
     const rotated = document.createElement("canvas");
     rotated.width = canvas.height;
@@ -57,12 +67,13 @@ export class ImageEncoder {
     const px = data.data;
     const rows = canvas.height;
     const out = new Uint8Array(rows * BYTES_PER_ROW);
+    const xStart = ImageEncoder.crossAxisStart(canvas.width);
 
     for (let y = 0; y < rows; y++) {
       for (let byteIdx = 0; byteIdx < BYTES_PER_ROW; byteIdx++) {
         let byte = 0;
         for (let bit = 0; bit < 8; bit++) {
-          const x = byteIdx * 8 + bit;
+          const x = xStart + byteIdx * 8 + bit;
           if (x < canvas.width) {
             const i = (y * canvas.width + x) * 4;
             if (px[i] === 0) {
