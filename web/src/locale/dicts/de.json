@@ -119,6 +119,8 @@
     "preview.print_task": "Drucker",
     "preview.print.cancel": "Druck abbrechen",
     "preview.print": "Drucken",
+    "preview.start_offset.hint": "Nach dem Transport zum nächsten Etikett steht der Druckkopf etwas hinter der Lücke, der Druck beginnt also Versetzt im Etikett. Verschiebe den Druck um diesen Betrag, um ihn zu zentrieren.",
+    "preview.start_offset": "Startversatz",
     "preview.threshold": "Schwellenwert",
     "preview.title": "Druckvorschau",
     "params.label.mirror": "Objektspiegelung",

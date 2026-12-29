@@ -248,6 +248,11 @@ export class FicheroClient extends TypedEventEmitter<ClientEventMap> {
       densityMax: 2,
       densityDefault: 2,
       paperTypes: [1, 2, 3], // LabelType values
+      // Measured on firmware 2.4.9 with 30x14 mm refills: the head stands 16
+      // dots past the gap before the adjustPosition pair below and 12 dots
+      // after it, and 16 is what centres a label-length canvas, because the
+      // printable part of a 30 mm refill stops about 1 mm short of its end.
+      startOffsetDots: 16,
     };
   }
 

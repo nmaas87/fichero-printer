@@ -2,7 +2,11 @@ import { BYTES_PER_ROW, PRINTHEAD_PX } from "./constants";
 import type { EncodedImage, PrintDirection } from "./types";
 
 export class ImageEncoder {
-  static encodeCanvas(canvas: HTMLCanvasElement, direction: PrintDirection): EncodedImage {
+  static encodeCanvas(
+    canvas: HTMLCanvasElement,
+    direction: PrintDirection,
+    startOffsetDots: number = 0,
+  ): EncodedImage {
     let source = canvas;
 
     if (direction === "left") {
@@ -10,11 +14,30 @@ export class ImageEncoder {
     }
 
     const rowsData = ImageEncoder.canvasToRaster(source);
+
     return {
       cols: BYTES_PER_ROW,
       rows: source.height,
-      rowsData,
+      rowsData: ImageEncoder.shiftUp(rowsData, source.height, startOffsetDots),
     };
+  }
+
+  /**
+   * A form feed leaves the head past the label gap, so raster row 0 never
+   * prints at the label's leading edge. Dropping leading rows and blank
+   * padding the tail moves the whole print toward the gap by that much, and
+   * keeps it off the next label. See the Label placement section of
+   * docs/PROTOCOL.md for the measured values.
+   */
+  private static shiftUp(rowsData: Uint8Array, rows: number, startOffsetDots: number): Uint8Array {
+    if (startOffsetDots <= 0) {
+      return rowsData;
+    }
+
+    const out = new Uint8Array(rowsData.length);
+    out.set(rowsData.subarray(Math.min(startOffsetDots, rows) * BYTES_PER_ROW));
+
+    return out;
   }
 
   private static rotateCW90(canvas: HTMLCanvasElement): HTMLCanvasElement {

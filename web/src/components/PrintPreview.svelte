@@ -4,6 +4,7 @@
   import { appConfig, connectionState, printerClient, printerMeta, refreshRfidInfo } from "$/stores";
   import { copyImageData, threshold, atkinson, invert, bayer } from "$/utils/post_process";
   import {
+    DOTS_PER_MM,
     type EncodedImage,
     ImageEncoder,
     LabelType,
@@ -49,6 +50,7 @@
   let previewContext: CanvasRenderingContext2D;
   let printTaskName = $state<PrintTaskName>("B1");
   let labelType = $state<LabelType>(LabelType.WithGaps);
+  let startOffsetMm = $state<number>(($printerMeta?.startOffsetDots ?? 0) / DOTS_PER_MM);
   // eslint-disable-next-line no-undef
   let statusTimer: NodeJS.Timeout | undefined = undefined;
   let error = $state<string>("");
@@ -124,7 +126,13 @@
       await generatePreviewData(page);
 
       try {
-        const encoded: EncodedImage = ImageEncoder.encodeCanvas(previewCanvas, labelProps.printDirection);
+        const startOffsetDots =
+          labelType === LabelType.Continuous ? 0 : Math.round(startOffsetMm * DOTS_PER_MM);
+        const encoded: EncodedImage = ImageEncoder.encodeCanvas(
+          previewCanvas,
+          labelProps.printDirection,
+          startOffsetDots,
+        );
         await currentPrintTask.printInit();
         await currentPrintTask.printPage(encoded, quantity);
       } catch (e) {
@@ -252,6 +260,7 @@
       if (saved.density !== undefined) density = saved.density;
       if (saved.speed !== undefined) speed = saved.speed;
       if (saved.labelType !== undefined) labelType = saved.labelType;
+      if (saved.startOffsetMm !== undefined) startOffsetMm = saved.startOffsetMm;
       if (saved.printTaskName !== undefined) printTaskName = saved.printTaskName;
       if (saved.offset !== undefined) offset = saved.offset;
     } catch (e) {
@@ -514,6 +523,25 @@
         propName="labelType"
         value={labelType}
         savedValue={savedProps.labelType}
+        onClick={toggleSavedProp} />
+    </div>
+
+    <div class="input-group input-group-sm">
+      <span class="input-group-text" title={$tr("preview.start_offset.hint")}>{$tr("preview.start_offset")}</span>
+      <span class="input-group-text"><MdIcon icon="unfold_more" class="r-90" /></span>
+      <input
+        class="form-control"
+        type="number"
+        step="0.25"
+        min="0"
+        bind:value={startOffsetMm}
+        onchange={() => updateSavedProp("startOffsetMm", startOffsetMm)} />
+      <span class="input-group-text">mm</span>
+
+      <ParamLockButton
+        propName="startOffsetMm"
+        value={startOffsetMm}
+        savedValue={savedProps.startOffsetMm}
         onClick={toggleSavedProp} />
     </div>
 

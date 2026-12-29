@@ -48,6 +48,12 @@ export interface PrinterModelMeta {
   densityMax: number;
   densityDefault: number;
   paperTypes: LabelType[];
+  /**
+   * Rows the head sits past the label gap after a form feed. The first raster
+   * row prints this far into the label, so it has to be accounted for to get a
+   * centred print (see the Label placement section of docs/PROTOCOL.md).
+   */
+  startOffsetDots: number;
 }
 
 export interface HeartbeatData {

@@ -1,4 +1,4 @@
-export { FICHERO_CLIENT_DEFAULTS } from "./constants";
+export { DOTS_PER_MM, FICHERO_CLIENT_DEFAULTS } from "./constants";
 
 export {
   LabelType,

@@ -4,6 +4,8 @@ export const NOTIFY_CHAR_UUID = "00002af0-0000-1000-8000-00805f9b34fb";
 
 export const PRINTHEAD_PX = 96;
 export const BYTES_PER_ROW = 12;
+/** Printhead resolution: 203 dpi. */
+export const DOTS_PER_MM = 8;
 export const CHUNK_SIZE = 200;
 export const CHUNK_DELAY_MS = 20;
 
@@ -32,6 +34,9 @@ export const CMD = {
   enablePrinter: [0x10, 0xff, 0xfe, 0x01],
   stopPrint: [0x10, 0xff, 0xfe, 0x45],
   formFeed: [0x1d, 0x0c],
+  /** adjustPositionAuto in the vendor SDK: brackets a gapped label batch. */
+  adjustPositionStart: [0x1f, 0x11, 0x51],
+  adjustPositionEnd: [0x1f, 0x11, 0x50],
   factoryReset: [0x10, 0xff, 0x04],
 } as const;
 

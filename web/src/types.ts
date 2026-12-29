@@ -86,6 +86,8 @@ export const PreviewPropsSchema = z.object({
   density: z.number().gte(1).optional(),
   speed: z.union([z.literal(0), z.literal(1)]).optional(),
   labelType: z.enum(LabelType).optional(),
+  /** Millimetres the print is shifted toward the start of the label. */
+  startOffsetMm: z.number().gte(0).lte(10).optional(),
   printTaskName: z.enum([firstTask, ...otherTasks]).optional(),
   offset: PreviewPropsOffsetSchema.optional(),
 });

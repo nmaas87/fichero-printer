@@ -171,6 +171,8 @@
     "preview.print.cancel": "Cancel print",
     "preview.print.system": "Print with OS printer",
     "preview.print": "Print",
+    "preview.start_offset.hint": "After feeding to the next label the print head stands a little past the gap, so the print starts that far into the label. Shift the print by this much to centre it.",
+    "preview.start_offset": "Start offset",
     "preview.threshold": "Threshold",
     "preview.title": "Print preview",
     "fonts.title": "Custom fonts",

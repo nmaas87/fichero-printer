@@ -215,9 +215,9 @@ Everything the official app can put on the wire, from `BaseNormalDevice`,
 | 1D 0C | printerPositionLuck (form feed) |
 | 1B 4A nn | printLineDotsLuck (AiYin feeds `endLineDot` = 64 dots) |
 | 1B BB CC / AA / BB | setMarkPrintFirst / NotLast / Last (Lujiang batches) |
-| 1F 80 a b | setPaperType (base class) |
 | 1F 70 01 nn | setHeatingLevel |
-| 1F 11 nn / 1F 11 10 nn / 1F 11 11 nn / 1F 11 80 nn nn | adjustPositionAuto and its variants; the app never calls any of them |
+| 1F 11 nn / 1F 11 10 nn / 1F 11 11 nn | adjustPositionAuto and its variants (`1F 11 11 nn` is printReverseLineDotsLuck); the app never calls any of them |
+| 1F 80 0 / 1F 80 4 / 1F 80 6, 1F 80 a b | setPaperType (base class) |
 
 No sound command exists either: `setSoundEnabled` in this repository's
 abstraction layer has no counterpart in the SDK.
@@ -280,6 +280,42 @@ When printer returns FF nn, the second byte is a bitmask:
 | 1D 0C | Form feed - advance to next label |
 | 1B 4A nn | Feed forward by nn dots |
 | 10 0C | Form feed (alt, returns "OK") |
+
+Which one is correct depends on the model: the Temblast tool picks per model id -
+`10 0C` for model 0x270f, `1D 0C` for model 0, and no feed at all for model 2.
+The D11s takes `1D 0C`.
+
+
+## Label Placement (measured, firmware 2.4.9, 30x14 mm gapped refills)
+
+A form feed does not put the head at the label edge: it leaves it D dots inside
+the label, so raster row 0 prints at label row D and the printed band covers
+label rows [D, D + rows).
+
+| Situation | D |
+|---|---|
+| before the adjust pair | 16 dots = 2.0 mm |
+| after `1F 11 51` then `1F 11 50` | 12 dots = 1.5 mm |
+
+- `1F 11 51` / `1F 11 50` (adjustPositionAuto start/end) never answer. They do
+  act: bracketing a batch with them moved the band 0.5 mm toward the label
+  start, and the new position stayed for every later print without resending.
+- `1F 11 00` and `1F 11 06` answer nothing and change nothing, so `1F 11 nn` is
+  not a dot offset - only the 0x51/0x50 pair does anything.
+- A 30 mm refill prints to about 29 mm: with the head 12 dots in, a canvas that
+  reaches label row 240 already has its last ~1 mm past the printable end.
+
+Centring therefore needs the canvas to sit inside the printable band. Two ways:
+
+- Shrink the canvas to `label - 2D` and centre the design inside it. That is
+  what the Temblast tool does: `/v` reports `Image: 224 x 96 px` for a 30 mm
+  label, i.e. it assumes D = 16 dots.
+- Keep the canvas at the label length and shift the raster toward the gap,
+  dropping leading rows and blank padding the tail. That is what the web app
+  does; its default is 16 dots, the value measured to centre a 240-row canvas
+  on these refills, and the print preview has a "Start offset" field for other
+  media. The leading dots of a design that fall before the head position cannot
+  be printed either way.
 
 
 ## Batch Printing

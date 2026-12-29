@@ -1,6 +1,6 @@
 import { BYTES_PER_ROW, CMD } from "./constants";
 import { Utils } from "./utils";
-import type { EncodedImage, LabelType, PrintProgressEvent } from "./types";
+import { LabelType, type EncodedImage, type PrintProgressEvent } from "./types";
 
 export interface PrintTaskOptions {
   totalPages: number;
@@ -54,6 +54,14 @@ export class FicheroPrintTask extends AbstractPrintTask {
     // Set density
     await this.sendCmd(CMD.setDensity(this.opts.density), true);
     await Utils.sleep(100);
+
+    if (this.opts.labelType === LabelType.WithGaps) {
+      // Let the printer find the gap before the first label. The vendor SDK
+      // brackets a gapped label batch with this pair, and it moves the print
+      // position by half a millimetre on the D11s.
+      await this.sendCmd(Array.from(CMD.adjustPositionStart));
+      await Utils.sleep(100);
+    }
   }
 
   async printPage(image: EncodedImage, quantity: number): Promise<void> {
@@ -103,6 +111,10 @@ export class FicheroPrintTask extends AbstractPrintTask {
         pagePrintProgress: 100,
         pageFeedProgress: 100,
       });
+    }
+
+    if (this.opts.labelType === LabelType.WithGaps) {
+      await this.sendCmd(Array.from(CMD.adjustPositionEnd));
     }
   }
 
