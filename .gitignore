@@ -11,3 +11,4 @@ logcat_*.txt
 desktop/dist/
 desktop/fichero-printer
 desktop/fichero-printer.exe
+desktop/*.syso
