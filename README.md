@@ -10,7 +10,7 @@ The [Fichero](https://www.action.com/nl-nl/p/3212141/fichero-labelprinter/) is a
 
 - 96px wide printhead, 203 DPI
 - Prints 1-bit raster images onto self-adhesive labels (14mm x 30mm default)
-- Connects via BLE or Classic Bluetooth SPP
+- Connects via BLE, Classic Bluetooth SPP or USB
 - 18500 Li-Ion battery (1200mAh), USB-C charging
 - Bluetooth names: `FICHERO_5836`, `D11s_`
 
@@ -51,9 +51,30 @@ One more reason to ditch the app and talk to the printer directly.
 
 Try it at https://0xmh.github.io/fichero-printer/ - a full label designer with text, images, barcodes, QR codes, and drag-and-drop canvas editing. Built with Svelte 5 and Fabric.js, ported from the NiimBlue project (MIT).
 
-Click the Bluetooth icon, pair with the printer, and start designing. Labels save to browser localStorage. Export as JSON or PNG.
+Click the Bluetooth or the USB icon, pair with the printer, and start designing. Labels save to browser localStorage. Export as JSON or PNG.
 
-Requires Web Bluetooth, so Chrome/Edge/Opera only. Firefox and Safari don't support it.
+Requires Web Bluetooth or WebUSB, so Chrome/Edge/Opera only. Firefox and Safari support neither.
+
+### Printing over USB
+
+The web app can talk to the printer over the cable instead of the air. Click the
+USB plug icon and pick the printer (`09c5:0200`) in the device picker. The
+browser remembers that choice, later sessions connect without the picker.
+
+WebUSB can only drive the device through a driver it owns, so on Windows the
+printer has to use WinUSB instead of the USB printer class driver:
+
+1. Plug the cable in and press the printer's power button - the USB interface
+   only shows up after that.
+2. Install the WinUSB driver for `USB\VID_09C5&PID_0200`, for example with
+   [Zadig](https://zadig.akeo.ie/) (Options > List All Devices, then WinUSB).
+   The Windows driver linked from the [temblast tool](https://www.temblast.com/fichero.htm)
+   does the same thing.
+3. Close any other app that has the printer open, then connect in the web app.
+
+On Linux the same interface is `/dev/usb/lp0`, served by `usblp`. See
+[docs/PROTOCOL.md](docs/PROTOCOL.md#usb) for the descriptors and the transfer
+level gotchas.
 
 ## CLI Setup
 

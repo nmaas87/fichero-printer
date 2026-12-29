@@ -1,11 +1,12 @@
 {
     "lang.name": "English",
     "browser_warning.fingerprinting": "Whoa! It looks like your browser is distorting the canvas to protect against fingerprinting. Please disable this protection, as it can cause artifacts on labels.",
-    "browser_warning.lines.first": "Your browser does not support Web Bluetooth. Use Chrome, Edge, or Opera to connect to your printer.",
+    "browser_warning.lines.first": "Your browser does not support Web Bluetooth or WebUSB. Use Chrome, Edge, or Opera to connect to your printer.",
     "browser_warning.lines.second": "You can still design labels without connecting.",
     "connector.bluetooth": "Bluetooth",
     "connector.disconnect.heartbeat": "Disconnected (printer does not respond)",
     "connector.serial": "Serial (USB)",
+    "connector.usb": "USB",
     "debug.page_delay.help": "Add delay (1000, for example) if you have multi-page print problems.",
     "debug.packet_interval.help": "Override the packet interval. A page reload is required. Something can break if the value is too low.",
     "debug.title": "Debug stuff",

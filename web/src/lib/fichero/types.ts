@@ -62,8 +62,12 @@ export interface RfidInfo {
   [key: string]: string | number | boolean | undefined;
 }
 
+/** Physical link used to reach the printer. */
+export type ConnectionType = "bluetooth" | "usb";
+
 export interface AvailableTransports {
   webBluetooth: boolean;
+  webUsb: boolean;
 }
 
 export interface ConnectionInfo {

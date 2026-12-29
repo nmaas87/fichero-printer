@@ -3,7 +3,6 @@ import * as fabric from "fabric";
 import { z } from "zod";
 
 export type ConnectionState = "connecting" | "connected" | "disconnected";
-export type ConnectionType = "bluetooth";
 
 export type LabelUnit = "mm" | "px";
 export type OjectType = "text" | "rectangle" | "line" | "circle" | "image" | "qrcode" | "barcode";

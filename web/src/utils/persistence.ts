@@ -6,7 +6,6 @@ import {
   LabelPropsSchema,
   PreviewPropsSchema,
   type AutomationProps,
-  type ConnectionType,
   type ExportedLabelTemplate,
   type LabelPreset,
   type LabelProps,
@@ -267,18 +266,6 @@ export class LocalStoragePersistence {
       z.array(LabelPresetSchema),
     );
     return presets === null || presets.length === 0 ? null : presets;
-  }
-
-  static loadLastConnectionType(): ConnectionType | null {
-    const value = localStorage.getItem("connection_type");
-    if (value === null || !["bluetooth", "serial"].includes(value)) {
-      return null;
-    }
-    return value as ConnectionType;
-  }
-
-  static saveLastConnectionType(value: ConnectionType) {
-    localStorage.setItem("connection_type", value);
   }
 
   /**

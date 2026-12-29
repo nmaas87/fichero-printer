@@ -13,7 +13,7 @@ Manufacturer: Xiamen Print Future Technology Co., Ltd
 - DPI: 203 (8 dots/mm)
 - Battery: 18500 Li-Ion, 1200mAh
 - Charging: USB-C, 5V 1A
-- Connection: Classic Bluetooth SPP + BLE (4 UART services)
+- Connection: Classic Bluetooth SPP + BLE (4 UART services) + USB (printer class)
 - SPP UUID: 00001101-0000-1000-8000-00805F9B34FB
 - BT names: "FICHERO_XXXX", "D11s_"
 
@@ -27,6 +27,51 @@ Manufacturer: Xiamen Print Future Technology Co., Ltd
 | e7810a71-73ae-499d-8c15-faa9aef0c3f2 | bef8d6c9... | bef8d6c9... (same, write+notify) |
 | 49535343-fe7d-4ae5-8fa9-9fafd205e455 | 4953...9bb3 | 4953...9616 (+ aca3 write+notify) |
 
+
+## USB
+
+Verified on firmware 2.4.9. The D11s also enumerates as a USB device while
+switched on. `lsusb`:
+
+```
+Bus 001 Device 005: ID 09c5:0200 Memory Corp. Printer
+```
+
+| Descriptor | Value |
+|---|---|
+| idVendor:idProduct | `09c5:0200` |
+| Configuration | 1, 1 interface, bus powered |
+| Interface | 0, alt 0, class 7 (printer) / subclass 1 / protocol 2 (bidirectional) |
+| Endpoints | `0x01` bulk OUT, `0x81` bulk IN, `wMaxPacketSize` 64 |
+
+The command stream is byte for byte the one used over Bluetooth:
+
+```sh
+printf "\x10\xFF\x20\xF0" > /dev/usb/lp0   # get model
+cat /dev/usb/lp0                            # -> D11s
+```
+
+Nothing about the protocol changes, but two transfer level details do:
+
+- Replies are unframed. Ask the IN endpoint for 64 bytes or more and the device
+  answers with the short packet it happens to have.
+- A bulk OUT transfer whose length is an exact multiple of `wMaxPacketSize` is
+  not self terminating. This firmware parsed the following command correctly
+  with and without a trailing zero length packet, so it is safe either way -
+  the web app sends one anyway.
+
+One 232 row label needs 9 OUT writes and 2830 bytes; the raster (header plus
+2784 bytes) goes out as a single bulk transfer. Tuning the chunk size further
+buys nothing: the fixed sleeps in the print sequence dominate the print time.
+
+On Windows the printer gets the USB printer class driver (`usbprint.sys`) by
+default, which user space cannot talk to directly - a WinUSB driver (installed
+for example by Zadig, provider shows up as `libwdi`) is needed. On Linux the
+interface is claimed by `usblp` as `/dev/usb/lp0`.
+
+After plugging the cable in, the USB interface only appears once the power
+button has been pressed. The printer still honours the auto shutdown timeout
+over USB, and `10 FF 12 00 00` (shutdown 0 minutes) keeps it awake.
 
 ## Info Commands (verified on hardware)
 

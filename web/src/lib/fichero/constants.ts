@@ -7,6 +7,18 @@ export const BYTES_PER_ROW = 12;
 export const CHUNK_SIZE = 200;
 export const CHUNK_DELAY_MS = 20;
 
+/** USB ids of the D11s (interface class 7 / subclass 1 / protocol 2, see docs/PROTOCOL.md). */
+export const USB_VID = 0x09c5;
+export const USB_PID = 0x0200;
+/** wMaxPacketSize of both bulk endpoints. */
+export const USB_MAX_PACKET_SIZE = 64;
+/** Bulk OUT chunk. Deliberately not a multiple of USB_MAX_PACKET_SIZE. */
+export const USB_CHUNK_SIZE = 4000;
+/** Bulk IN read size. A multiple of the packet size; the device ends the transfer early. */
+export const USB_READ_SIZE = 512;
+/** Bulk transfers are flow controlled with NAKs, but the firmware buffer stays small. */
+export const USB_CHUNK_DELAY_MS = 20;
+
 export const CMD = {
   getModel: [0x10, 0xff, 0x20, 0xf0],
   getFirmware: [0x10, 0xff, 0x20, 0xf1],

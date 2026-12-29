@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SoundSettingsItemType, Utils, type AvailableTransports } from "$/lib/fichero";
+  import { SoundSettingsItemType, Utils, type AvailableTransports, type ConnectionType } from "$/lib/fichero";
   import {
     printerClient,
     connectedPrinterName,
@@ -20,10 +20,10 @@
   import type { MaterialIcon } from "material-icons";
   import FirmwareUpdater from "$/components/basic/FirmwareUpdater.svelte";
 
-  let featureSupport = $state<AvailableTransports>({ webBluetooth: false });
+  let featureSupport = $state<AvailableTransports>({ webBluetooth: false, webUsb: false });
 
-  const onConnectClicked = async () => {
-    initClient();
+  const onConnectClicked = async (type: ConnectionType) => {
+    initClient(type);
     connectionState.set("connecting");
 
     try {
@@ -201,7 +201,7 @@
       </div>
     </div>
     <span class="input-group-text">
-      <MdIcon icon="bluetooth" />
+      <MdIcon icon={$printerClient?.type === "usb" ? "usb" : "bluetooth"} />
     </span>
     <span class="input-group-text {$heartbeatFails > 0 ? 'text-warning' : ''}">
       {$printerMeta?.model ?? $connectedPrinterName}
@@ -214,9 +214,17 @@
   {:else}
     <button
       class="btn btn-primary"
+      title={$tr("connector.bluetooth")}
       disabled={$connectionState === "connecting" || !featureSupport.webBluetooth}
-      onclick={onConnectClicked}>
+      onclick={() => onConnectClicked("bluetooth")}>
       <MdIcon icon="bluetooth" />
+    </button>
+    <button
+      class="btn btn-primary"
+      title={$tr("connector.usb")}
+      disabled={$connectionState === "connecting" || !featureSupport.webUsb}
+      onclick={() => onConnectClicked("usb")}>
+      <MdIcon icon="usb" />
     </button>
   {/if}
 

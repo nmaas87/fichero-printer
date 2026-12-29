@@ -16,6 +16,7 @@ import {
   ResponseCommandId,
   Utils,
   instantiateClient,
+  type ConnectionType,
   type HeartbeatData,
   type FicheroClient,
   type PrinterInfo,
@@ -74,7 +75,7 @@ export const refreshRfidInfo = () => {
     .catch(() => {});
 };
 
-export const initClient = () => {
+export const initClient = (type: ConnectionType) => {
   printerClient.update((prevClient: FicheroClient) => {
     let newClient: FicheroClient = prevClient;
 
@@ -82,7 +83,7 @@ export const initClient = () => {
       prevClient.disconnect();
     }
 
-    newClient = instantiateClient();
+    newClient = instantiateClient(type);
 
       const conf = get(appConfig);
 

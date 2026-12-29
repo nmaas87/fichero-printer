@@ -9,7 +9,7 @@
   let isMobile = typeof navigator !== "undefined" && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 </script>
 
-{#if !caps.webBluetooth}
+{#if !caps.webBluetooth && !caps.webUsb}
   <div class="alert alert-danger text-center" role="alert">
     {#if isMobile}
       <MdIcon icon="computer" />

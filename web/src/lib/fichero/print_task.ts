@@ -1,4 +1,4 @@
-import { BYTES_PER_ROW, CHUNK_DELAY_MS, CHUNK_SIZE, CMD } from "./constants";
+import { BYTES_PER_ROW, CMD } from "./constants";
 import { Utils } from "./utils";
 import type { EncodedImage, LabelType, PrintProgressEvent } from "./types";
 

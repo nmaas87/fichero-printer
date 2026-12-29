@@ -1,3 +1,5 @@
+import { BleTransport } from "./ble_transport";
+import { UsbTransport } from "./usb_transport";
 import type { AvailableTransports } from "./types";
 
 export class Utils {
@@ -12,7 +14,8 @@ export class Utils {
 
   static getAvailableTransports(): AvailableTransports {
     return {
-      webBluetooth: typeof navigator !== "undefined" && "bluetooth" in navigator,
+      webBluetooth: BleTransport.isSupported(),
+      webUsb: UsbTransport.isSupported(),
     };
   }
 }

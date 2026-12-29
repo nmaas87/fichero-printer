@@ -1,16 +1,11 @@
-import {
-  SERVICE_UUID,
-  WRITE_CHAR_UUID,
-  NOTIFY_CHAR_UUID,
-  CHUNK_SIZE,
-  CHUNK_DELAY_MS,
-  CMD,
-} from "./constants";
+import { CMD } from "./constants";
 import { TypedEventEmitter } from "./emitter";
+import { createTransport, type PrinterTransport } from "./transport";
 import { Utils } from "./utils";
 import { FicheroPrintTask } from "./print_task";
 import type {
   ConnectionInfo,
+  ConnectionType,
   HeartbeatData,
   PrinterInfo,
   PrinterModelMeta,
@@ -44,15 +39,21 @@ function makePacket(data: readonly number[] | number[] | Uint8Array): Packet {
 }
 
 export class FicheroClient extends TypedEventEmitter<ClientEventMap> {
-  private device: BluetoothDevice | null = null;
-  private writeChar: BluetoothRemoteGATTCharacteristic | null = null;
-  private notifyChar: BluetoothRemoteGATTCharacteristic | null = null;
-  private notifyBuf: number[] = [];
-  private notifyResolve: (() => void) | null = null;
+  /** Transport is only kept while connected, it is rebuilt on every connect. */
+  private transport: PrinterTransport | null = null;
+  private rxBuf: number[] = [];
+  private rxResolve: (() => void) | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   private heartbeatFailCount = 0;
   private packetIntervalMs = 20;
   private info: PrinterInfo = {};
+
+  readonly type: ConnectionType;
+
+  constructor(type: ConnectionType) {
+    super();
+    this.type = type;
+  }
 
   readonly abstraction = {
     newPrintTask: (
@@ -99,30 +100,15 @@ export class FicheroClient extends TypedEventEmitter<ClientEventMap> {
     },
   };
 
-  async connect(opts?: { deviceId?: string }): Promise<void> {
-    let device: BluetoothDevice;
+  async connect(): Promise<void> {
+    const transport = createTransport(this.type);
+    transport.onData((data) => this.onData(data));
+    transport.onDisconnected(() => this.onDisconnected());
 
-    try {
-      device = await navigator.bluetooth.requestDevice({
-        filters: [{ namePrefix: "FICHERO" }, { namePrefix: "D11s_" }],
-        optionalServices: [SERVICE_UUID],
-      });
-    } catch {
-      throw new Error("No device selected");
-    }
+    const info = await transport.connect();
+    this.transport = transport;
 
-    device.addEventListener("gattserverdisconnected", () => this.onDisconnected());
-
-    const server = await device.gatt!.connect();
-    const service = await server.getPrimaryService(SERVICE_UUID);
-    this.writeChar = await service.getCharacteristic(WRITE_CHAR_UUID);
-    this.notifyChar = await service.getCharacteristic(NOTIFY_CHAR_UUID);
-    await this.notifyChar.startNotifications();
-    this.notifyChar.addEventListener("characteristicvaluechanged", (e: Event) => this.onNotify(e));
-
-    this.device = device;
-
-    this.emit("connect", { info: { deviceName: device.name } });
+    this.emit("connect", { info });
 
     await this.fetchPrinterInfo();
     this.startHeartbeat();
@@ -130,38 +116,37 @@ export class FicheroClient extends TypedEventEmitter<ClientEventMap> {
 
   disconnect(): void {
     this.stopHeartbeat();
-    if (this.device?.gatt?.connected) {
-      this.device.gatt.disconnect();
-    }
+
+    const transport = this.transport;
     this.onDisconnected();
+    transport?.disconnect().catch((e) => console.warn("Transport cleanup failed:", e));
   }
 
   private onDisconnected(): void {
     this.stopHeartbeat();
-    this.device = null;
-    this.writeChar = null;
-    this.notifyChar = null;
+    this.transport = null;
+    this.rxBuf = [];
     this.info = {};
     this.emit("disconnect", undefined as unknown as void);
   }
 
-  private onNotify(event: Event): void {
-    const target = event.target as BluetoothRemoteGATTCharacteristic;
-    const val = new Uint8Array(target.value!.buffer);
-    this.notifyBuf.push(...val);
-    if (this.notifyResolve) {
-      this.notifyResolve();
-      this.notifyResolve = null;
+  private onData(data: Uint8Array): void {
+    this.rxBuf.push(...data);
+
+    if (this.rxResolve) {
+      this.rxResolve();
+      this.rxResolve = null;
     }
   }
 
-  private waitForNotify(timeout = 2000): Promise<void> {
+  private waitForData(timeout = 2000): Promise<void> {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
-        this.notifyResolve = null;
+        this.rxResolve = null;
         resolve();
       }, timeout);
-      this.notifyResolve = () => {
+
+      this.rxResolve = () => {
         clearTimeout(timer);
         resolve();
       };
@@ -173,24 +158,25 @@ export class FicheroClient extends TypedEventEmitter<ClientEventMap> {
     wait = false,
     timeout = 2000,
   ): Promise<Uint8Array> {
-    if (!this.writeChar) throw new Error("Not connected");
+    const transport = this.transport;
+    if (!transport) throw new Error("Not connected");
 
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
 
     this.emit("packetsent", { packet: makePacket(bytes) });
 
     if (wait) {
-      this.notifyBuf = [];
+      this.rxBuf = [];
     }
 
-    await this.writeChar.writeValueWithoutResponse(bytes);
+    await transport.write(bytes);
 
     if (wait) {
-      await this.waitForNotify(timeout);
+      await this.waitForData(timeout);
       await Utils.sleep(50);
     }
 
-    const response = new Uint8Array(this.notifyBuf);
+    const response = new Uint8Array(this.rxBuf);
 
     if (wait && response.length > 0) {
       this.emit("packetreceived", { packet: makePacket(response) });
@@ -200,12 +186,13 @@ export class FicheroClient extends TypedEventEmitter<ClientEventMap> {
   }
 
   async sendChunked(data: Uint8Array): Promise<void> {
-    if (!this.writeChar) throw new Error("Not connected");
+    const transport = this.transport;
+    if (!transport) throw new Error("Not connected");
 
-    for (let i = 0; i < data.length; i += CHUNK_SIZE) {
-      const chunk = data.slice(i, i + CHUNK_SIZE);
-      await this.writeChar.writeValueWithoutResponse(chunk);
-      await Utils.sleep(CHUNK_DELAY_MS);
+    for (let i = 0; i < data.length; i += transport.chunkSize) {
+      const chunk = data.slice(i, i + transport.chunkSize);
+      await transport.write(chunk);
+      await Utils.sleep(transport.chunkDelayMs);
     }
   }
 
@@ -302,8 +289,6 @@ export class FicheroClient extends TypedEventEmitter<ClientEventMap> {
   }
 }
 
-export class FicheroBluetoothClient extends FicheroClient {}
-
-export function instantiateClient(_type?: string): FicheroClient {
-  return new FicheroBluetoothClient();
+export function instantiateClient(type: ConnectionType): FicheroClient {
+  return new FicheroClient(type);
 }

@@ -9,6 +9,7 @@ export {
 } from "./types";
 
 export type {
+  ConnectionType,
   PrintDirection,
   PrinterInfo,
   PrinterModelMeta,
@@ -30,6 +31,7 @@ export { AbstractPrintTask } from "./print_task";
 
 export {
   FicheroClient,
-  FicheroBluetoothClient,
   instantiateClient,
 } from "./client";
+
+export type { PrinterTransport } from "./transport";
