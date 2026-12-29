@@ -1,7 +1,8 @@
 # Fichero D11s (AiYin) - Protocol Reference
 
-Reverse-engineered from decompiled Fichero APK (com.lj.fichero v1.1.5)
-and verified against hardware (D11s, firmware 2.4.6).
+Reverse-engineered from decompiled Fichero APKs (com.lj.fichero v1.1.5 and
+v1.1.23) and verified against hardware (D11s, firmware 2.4.6, and firmware
+2.4.9 over both BLE and USB).
 
 Device class hierarchy: D11s -> AiYinNormalDevice -> BaseNormalDevice -> BaseDevice
 SDK: LuckPrinter SDK (com.luckprinter.sdk_new)
@@ -133,6 +134,95 @@ FICHERO_XXXX|XX:XX:XX:XX:XX:XX|XX:XX:XX:XX:XX:XX|2.4.6|SERIAL|86
 | 1F 11 11 nn | Reverse feed | No response |
 
 
+## Undocumented Commands (found by sweeping, firmware 2.4.9)
+
+Swept `10 FF 00` .. `10 FF FF` and `10 FF 30 00` .. `10 FF 30 FF` over USB. The
+commands below answer; every other value in those ranges stays silent. None of
+them appears anywhere in the vendor SDK, and none of them has any visible
+effect (see the Status LED section).
+
+| Bytes | Response | Reading |
+|---|---|---|
+| 10 FF 01 | 12 bytes: `00 00 00 fb 00 00 01 c1 00 00 00 4f` | Three big endian counters; ignores a trailing payload byte, so it is a read |
+| 10 FF 02 | 2 bytes: `00 57` .. `00 58` | Second byte drifts slowly upward between reads, so a counter or a temperature |
+| 10 FF 85 | 1 byte: `00` | Reads back the paper type last set with `10 FF 84` |
+| 10 FF B2 | "OK" | Payload 00/01/absent all answer "OK", nothing observable happens |
+| 10 FF D0 | ASCII `5461934` + NUL | A counter, probably total printed dots or labels |
+| 10 FF 30 11 nn | `FICHERO_5836` | Bluetooth name |
+| 10 FF 30 12 nn | 12 bytes | Classic MAC then BLE MAC, as `10 FF 70` reports them |
+| 10 FF 30 22 nn | "OK" | Ack for 00/01/02, no observable effect |
+
+`10 FF 0B` (`OK` + 4 bytes) and `10 FF 0F` (`ff ff`) each answered once during a
+sweep that had lost parser synchronisation and answered nothing on repeat, so
+they are not counted here.
+
+The firmware parser is not self resynchronising: a command whose parameter bytes
+are missing swallows the following bytes, which is why a sweep that fires
+`10 FF 00`, `10 FF 01`, `10 FF 02`, ... in sequence silently stops getting
+replies. `10 FF 40` answers exactly `00` only while the parser is in step, so
+re-send it until it does before each probe.
+
+
+## Status LED
+
+One LED, driven entirely by firmware: slow green blink while idle, solid amber
+while printing. There is no command to disable or change it. Checked on
+firmware 2.4.9 over USB:
+
+- The LuckPrinter SDK inside the current Fichero app (com.lj.fichero v1.1.23)
+  contains no LED, light or indicator command at all, not even one for a model
+  this app does not drive, and the app carries no such setting string either.
+- Every command the printer answers that the SDK never sends (table above) was
+  re-sent in 5 second steps, with 00/01/02 payload variants, while the LED was
+  watched: no change, and density, shutdown time, status and battery read back
+  unchanged afterwards.
+- The settings that plausibly gate it do not: shutdown time is already
+  `00 00` (never sleeps) while the LED blinks, and claiming the USB interface
+  and talking to the printer does not stop the blink either.
+- `10 FF 30 27 nn` (set printer mode) is the only "mode" setter in the SDK; the
+  app never calls it and the D11s does not answer it.
+
+Changing it means changing firmware. The update path is write only
+(`10 FF E0 AA AA`, then `10 FF FF nn`, then `1B 10` framed chunks: type 2
+query, 3 erase, 4 data, 6 verify, 7 reboot), there is no read back, and no
+D11s firmware image is published, so a dump would have to come off the
+YC3121-D MCU itself.
+
+
+## Vendor SDK Command Surface (com.lj.fichero v1.1.23)
+
+Everything the official app can put on the wire, from `BaseNormalDevice`,
+`AiYinNormalDevice` and `D11s` (`D11s` itself only overrides `getPrintWidth()`
+= 96; `AiYinNormalDevice` sets `endLineDot` = 64):
+
+| Bytes | SDK method |
+|---|---|
+| 10 FF FE 01 / 10 FF FE 45 | enablePrinterLuck / stopPrintJobLuck (AiYin; the base class uses `10 FF F1 03` and `10 FF F1 45`) |
+| 10 FF 04 | setRecoveryLuck (factory reset) |
+| 10 FF 10 00 nn | setDensityLuck |
+| 10 FF 11 / 10 FF 13 | getDensityLuck / getShutTimeLuck |
+| 10 FF 12 HH LL | setShutTimeLuck |
+| 10 FF 15 LL HH | printerSetWidth |
+| 10 FF 20 F0 / F1 / F2 / EF / A0 | model / firmware / serial / boot version / speed |
+| 10 FF 30 27 nn | setPrinterMode, never called by the app |
+| 10 FF 40 | printerStatusLuck |
+| 10 FF 50 F1 | getBatteryLuck |
+| 10 FF 53 4A nn + time bytes | setTimeFormat (`10 FF B0` is its read) |
+| 10 FF 70 | printerInfoLuck |
+| 10 FF 84 nn | setLabelPaper (0 label, 1 black mark, 2 continuous) |
+| 10 FF C0 nn | setSpeedLuck |
+| 10 FF E0 AA AA, 10 FF FF nn | firmware update entry and handshake |
+| 1D 0C | printerPositionLuck (form feed) |
+| 1B 4A nn | printLineDotsLuck (AiYin feeds `endLineDot` = 64 dots) |
+| 1B BB CC / AA / BB | setMarkPrintFirst / NotLast / Last (Lujiang batches) |
+| 1F 80 a b | setPaperType (base class) |
+| 1F 70 01 nn | setHeatingLevel |
+| 1F 11 nn / 1F 11 10 nn / 1F 11 11 nn / 1F 11 80 nn nn | adjustPositionAuto and its variants; the app never calls any of them |
+
+No sound command exists either: `setSoundEnabled` in this repository's
+abstraction layer has no counterpart in the SDK.
+
+
 ## Print Sequence (AiYin D11s)
 
 This is the exact sequence used by the Fichero app, confirmed working:
@@ -234,3 +324,6 @@ Fichero-branded printers:
 4. Traced the device class hierarchy: D11s -> AiYinNormalDevice -> BaseNormalDevice
 5. Found the AiYin-specific enable/stop commands that were different from the base class
 6. Tested every discovered command against the actual hardware and documented which ones work
+7. Re-decompiled com.lj.fichero v1.1.23 with jadx and enumerated every byte array the SDK can send
+8. Swept `10 FF 00` .. `10 FF FF` and `10 FF 30 00` .. `10 FF 30 FF` over WinUSB from Node, with a
+   `10 FF 40` canary re-sent until it answers to keep the firmware parser in step
