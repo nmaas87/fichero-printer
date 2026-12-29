@@ -76,6 +76,30 @@ On Linux the same interface is `/dev/usb/lp0`, served by `usblp`. See
 [docs/PROTOCOL.md](docs/PROTOCOL.md#usb) for the descriptors and the transfer
 level gotchas.
 
+### Standalone desktop app
+
+`desktop/` turns the web app into one executable: the built site is embedded in a
+small Go server that serves it on `http://127.0.0.1:46821/` and opens it in an
+Edge or Chrome window without browser chrome. Chromium still does the talking,
+which is what WebUSB and Web Bluetooth need, and localhost counts as a secure
+origin, so the device permission dialogs work as they do on the website.
+
+```
+cd web
+npm install
+npm run build
+cd ..
+node desktop/build.mjs        # needs Go 1.24+
+desktop/fichero-printer.exe
+```
+
+Double-clicking the executable (or running it from a terminal) opens the app
+window; closing that window stops the server. The port is fixed on purpose - the
+browser remembers granted devices per origin, so staying on the same port means
+no device picker on the next start. Flags: `--port`, `--profile` (browser profile
+directory, default `%LOCALAPPDATA%\fichero-printer\profile`), `--no-browser`, and
+the `FICHERO_BROWSER` environment variable to point at a specific browser.
+
 ## CLI Setup
 
 Requires Python 3.10+ and uv. Turn on the printer and run:
